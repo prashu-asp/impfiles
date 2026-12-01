@@ -1,0 +1,1311 @@
+Hindi NLU localisation for a TV voice assistant: Challenges and literature survey
+Your problem is more interesting than simply making an existing NLU model understand Hindi. You are trying to make a task-oriented conversational assistant work reliably across the linguistic diversity of Hindi-speaking users, where the assistant must understand commands and execute the correct TV operations.
+
+I would approach this as a combination of:
+1. Hindi linguistic variation research.
+2. Hindi-English code-switching and code-mixing.
+3. Domain-specific NLU robustness.
+4. Intent classification and entity/slot extraction.
+5. Hindi dialect and demographic coverage.
+6. Evaluation of existing multilingual and Indic models.
+7. Dataset creation and targeted fine-tuning.
+One important distinction: a model supporting Hindi does not mean it understands every way Hindi speakers express the same intent.
+
+For example, these could all represent the same operation:
+- आवाज़ बढ़ाओ
+- वॉल्यूम बढ़ाओ
+- Volume badhao
+- आवाज़ तेज़ करो
+- थोड़ा आवाज़ बढ़ा दो
+- साउंड बढ़ा दो
+- ज़रा वॉल्यूम ऊपर करो
+Your objective is to identify which linguistic variations cause incorrect intent predictions, incorrect slot extraction, or complete NLU failures.
+
+I will keep the scope on NLU, as requested. ASR transcription quality will be treated as an upstream dependency, not as the primary subject.
+
+1. First, define the NLU problem correctly
+Consider your TV assistant supporting the following operations:
+Intent	Required entities/slots
+Increase volume	Amount, if specified
+Decrease volume	Amount, if specified
+Set volume	Target volume
+Change HDMI input	HDMI port
+Open application	Application name
+Search for content	Search query
+Play content	Content name
+Pause playback	None
+Turn TV off	None
+Change language	Target language
+Enable subtitles	Language, if specified
+Search internet	Search query
+
+Your NLU pipeline might conceptually look like this:
+ASR output
+
+मेरा टीवी का वॉल्यूम थोड़ा बढ़ा दो
+
+
+NLU
+
+Language understanding and normalization
+
+Intent
+
+INCREASE_VOLUME
+
+
+Entities
+
+Amount: Slight
+
+
+
+
+TV action execution
+
+Increase volume by a defined amount
+
+
+For your literature survey, I would separate the NLU problem into four components:
+- Intent detection: What does the user want?
+- Entity/slot extraction: Which application, device, port, channel, content or value?
+- Semantic normalization: Do different expressions represent the same meaning?
+- Contextual understanding: What does the user mean given the previous conversation and current TV state?
+This separation is important because a model might correctly identify an intent but extract the wrong HDMI port or application name.
+
+2. Major challenges in Hindi NLU localisation
+I would divide the challenges into 12 categories. These are the areas I would investigate and eventually convert into test datasets.
+2.1 Regional dialects and linguistic diversity
+High priority
+Hindi is not a linguistically uniform language. Speakers from different regions use different vocabulary, grammar, pronunciation-influenced spellings and sentence constructions.
+
+For example, consider how someone might ask to increase the volume:
+Region / linguistic influence	Possible expression
+Standard Hindi	आवाज़ बढ़ाओ
+Western UP influence	आवाज़ तेज़ कर दो
+Eastern UP influence	आवाज़ बढ़ा दीजिए
+Bhojpuri influence	आवाज़ जरा बढ़ा द
+Haryanvi influence	आवाज़ बढ़ा दे
+Rajasthani influence	आवाज़ थोड़ी तेज कर दो
+Punjabi-influenced Hindi	आवाज़ ज़्यादा कर दो
+
+These are illustrative examples, not a validated regional dialect dictionary. Actual usage varies between speakers and districts.
+
+What can go wrong with your NLU?
+- A model understands standard Hindi but fails on regional vocabulary.
+- It interprets a regional expression literally instead of identifying its intended operation.
+- It understands the verb but misses the degree or amount.
+- It confuses a regional expression with another intent.
+What you should investigate:
+1. Does the model understand regional synonyms?
+2. Does it understand regional grammatical constructions?
+3. Does it understand code-mixed dialects?
+4. Does it understand the same command when expressed politely, casually or indirectly?
+5. Does it generalise to a region whose data was absent during training?
+An important consideration: do not treat Bhojpuri, Awadhi, Haryanvi and other related varieties as simply incorrect Hindi. They can have distinct linguistic structures.
+
+I would initially create regional test groups rather than trying to build a separate model for every dialect.
+2.2 Hindi-English code-mixing and code-switching
+Very high priority
+This is probably one of the most important challenges for your TV assistant.
+
+Indian users frequently mix English technical terms with Hindi sentences.
+
+Examples:
+Input	Type
+वॉल्यूम बढ़ाओ	Hindi
+Volume बढ़ाओ	English + Hindi
+आवाज़ increase करो	Hindi + English
+HDMI बदल दो	English technical term + Hindi
+YouTube खोल दो	English entity + Hindi
+टीवी का brightness कम करो	Mixed language
+Open YouTube	English
+यूट्यूब खोल दो	English-origin entity in Devanagari
+
+Notice that there are two different phenomena here:
+
+A. Code-switching: Switching between languages or clauses.
+
+Example: Open YouTube, फिर कोई मूवी चलाओ
+
+B. Code-mixing: Mixing words from multiple languages within the same sentence.
+
+Example: TV का brightness थोड़ा कम करो
+
+For your use case, you also need to distinguish between:
+- Hindi words written in Devanagari.
+- English words written in Latin script.
+- English words written phonetically in Devanagari.
+- Hindi words written in Latin script.
+For example:
+Representation	Text
+Hindi Devanagari	आवाज़ बढ़ाओ
+English Latin	Volume badhao
+English + Hindi	Volume बढ़ाओ
+Phonetic English-origin word in Devanagari	वॉल्यूम बढ़ाओ
+Hindi Romanised	Aawaz badhao
+
+Your earlier uncertainty about Volume badhao versus आवाज़ बढ़ाओ is particularly important.
+
+My recommendation: Do not make the NLU dependent on one fixed transcription convention. Evaluate both possibilities if your ASR can produce them.
+
+For example, these inputs should ideally map to the same intent:
+- Volume badhao
+- वॉल्यूम बढ़ाओ
+- आवाज़ बढ़ाओ
+- Sound increase karo
+But do not assume they will automatically be understood identically by the model.
+Relevant research: COMI-LINGUA (IIT Gandhinagar)
+
+
+
+
+
+
+
+
+
+
+IIT Gandhinagar — LINGO Research Group
+
+COMI-LINGUA · Findings of EMNLP 2025
+
+
+This is particularly relevant to your problem.
+
+Paper: COMI-LINGUA: Expert Annotated Large-Scale Dataset for Multitask NLP in Hindi-English Code-Mixing
+
+The research introduces a large manually annotated Hindi-English code-mixed dataset.
+
+It covers:
+Task	What it evaluates
+Language Identification	Whether individual words are Hindi, English or other
+Matrix Language Identification	Which language provides the main grammatical structure
+Named Entity Recognition	Identifying names and entities
+POS Tagging	Identifying grammatical roles
+Machine Translation	Translating code-mixed sentences
+
+Important findings reported in the paper:
+- It contains 125K+ high-quality instances in the paper's reported dataset version.
+- It covers both Devanagari and Roman scripts.
+- Three bilingual annotators provide annotations, with reported Fleiss' Kappa of at least 0.81.
+- Closed-weight LLMs outperform traditional tools and open-weight models in their zero-shot evaluations.
+- One-shot examples improve performance, particularly on structure-sensitive tasks such as POS tagging and NER.
+- Fine-tuning open-weight models produces substantial improvements, with reported NER F1 up to 95.25 and matrix-language identification F1 up to 98.77.
+Why this matters for your project:
+
+It establishes that code-mixed Hindi is not merely a matter of translating English words into Hindi. Models must understand the linguistic role of each word and how the two languages interact.
+
+However, these results are not TV intent-classification results. You should not assume the same accuracy will transfer to your domain. 
+aclanthology.org+1
+
+
+Dataset: COMI-LINGUA on Hugging Face
+2.3 Transliteration and script variation
+High priority
+This is related to code-mixing but deserves separate treatment.
+
+The same English-origin word can be represented in multiple ways.
+
+Consider YouTube:
+- YouTube
+- youtube
+- यूट्यूब
+- यु ट्यूब
+- यूटुब
+Similarly:
+- HDMI
+- एचडीएमआई
+- H D M I
+- एच डी एम आई
+And:
+- Volume
+- वॉल्यूम
+- वाल्यूम
+- वोल्यूम
+Your model may understand HDMI but not एचडीएमआई, or understand YouTube but not यूट्यूब.
+
+This creates a problem because the user is referring to the same entity, but the textual representation changes.
+
+What you should investigate:
+- English entity recognition in Devanagari.
+- Phonetic spelling variations.
+- Abbreviations and acronyms.
+- Mixed-script tokens.
+- Spacing variations.
+- Unicode normalisation and combining marks.
+- Word-boundary differences.
+Relevant research: Dakshina
+AI4Bharat IndicNLP Catalog — Dakshina datasetThe Dakshina dataset contains native-script and Latin-script text for 12 South Asian languages, including transliteration pairs.
+
+It provides approximately 300K word pairs and 120K sentence pairs in aggregate.
+
+It is useful for investigating transliteration and script conversion, although it is not a TV-domain NLU dataset. 
+indicnlp_catalog
+
+
+Suggested solution for your system: Evaluate whether canonicalisation or entity alias mapping can handle common representations without unnecessarily modifying the original user query.
+
+For instance, normalise all representations of HDMI to one canonical entity, while preserving the original text for debugging.
+2.4 Vocabulary variation and synonyms
+High priority
+Even within standard Hindi, there are many ways of expressing the same operation.
+
+For example, increasing volume:
+- आवाज़ बढ़ाओ
+- आवाज़ तेज़ करो
+- वॉल्यूम बढ़ाओ
+- साउंड बढ़ाओ
+- आवाज़ ऊपर करो
+- आवाज़ ज्यादा कर दो
+- थोड़ा तेज़ कर दो
+Reducing volume:
+- आवाज़ कम करो
+- आवाज़ घटाओ
+- वॉल्यूम नीचे करो
+- आवाज़ धीमी कर दो
+- साउंड कम कर दो
+The problem is that a general-purpose model may have learned common synonyms but not less frequent expressions.
+
+What to investigate:
+- Common versus uncommon synonyms.
+- Formal versus informal vocabulary.
+- English loanwords versus native Hindi words.
+- Verbs with equivalent meanings.
+- Regional synonyms.
+- Ambiguous words that have multiple meanings.
+A useful distinction is between lexical variation and semantic variation.
+
+For example:
+
+वॉल्यूम बढ़ाओ and आवाज़ तेज़ करो are lexical variations.
+
+आवाज़ थोड़ी बढ़ाओ and आवाज़ पूरी बढ़ा दो introduce a difference in degree.
+
+Your NLU needs to handle both.
+2.5 Grammatical and sentence-structure variation
+A model might understand the words individually but fail when their order or grammatical construction changes.
+
+Consider:
+Sentence	Intended meaning
+YouTube खोलो	Open YouTube
+YouTube को खोल दो	Open YouTube
+मुझे YouTube चलाना है	I want to open/use YouTube
+YouTube लगा दो	Play/open YouTube
+YouTube पर जाओ	Navigate to YouTube
+क्या YouTube खोल सकते हो?	Can you open YouTube?
+
+Similarly:
+- आवाज़ बढ़ाओ
+- आवाज़ को बढ़ा दो
+- आवाज़ थोड़ी बढ़ा सकते हो?
+- आवाज़ बढ़ानी है
+- आवाज़ बढ़ा देना
+The same intent appears in commands, requests, questions and statements of desire.
+
+What to investigate:
+1. Word-order variation.
+2. Verb conjugation.
+3. Gender and number agreement.
+4. Polite versus imperative constructions.
+5. Questions versus commands.
+6. Negation.
+7. Indirect requests.
+8. Sentence fragments.
+This is particularly relevant to conversational assistants because users do not always issue direct commands.
+2.6 Morphological variation
+Hindi has rich morphology.
+
+Words change depending on tense, gender, number, politeness and grammatical construction.
+
+Examples:
+- बढ़ाओ
+- बढ़ा दो
+- बढ़ा देना
+- बढ़ाइए
+- बढ़ा दीजिए
+- बढ़ा सकते हो
+These expressions are related but not identical in form.
+
+You should investigate whether your NLU model understands the underlying intent across these variations.
+
+A model trained mainly on short, standard commands might struggle with less common inflections.
+
+Potential solution: Use linguistically diverse paraphrases in the training and evaluation datasets, rather than generating hundreds of examples by merely replacing individual words.
+2.7 Demographic and sociolinguistic variation
+High priority
+Dialect is only one dimension of demographic variation.
+
+You should also investigate:
+- Age groups.
+- Urban versus rural backgrounds.
+- Education levels.
+- Hindi-dominant versus English-comfortable users.
+- First-language influence.
+- Familiarity with TV and technology terminology.
+For example, different users may refer to the same TV feature as:
+User vocabulary	Possible meaning
+वॉल्यूम	Volume
+आवाज़	Volume
+साउंड	Sound/volume
+आवाज़ तेज़ करो	Increase volume
+टीवी की आवाज़ बढ़ाओ	Increase volume
+म्यूट हटाओ	Unmute
+
+An important distinction: demographic groups are not linguistic rules. You should collect representative data rather than assume that every older user, rural user or particular regional speaker uses a specific vocabulary.
+
+Research question: Does NLU accuracy change significantly across user groups after controlling for intent, sentence length and linguistic variation?
+2.8 Ambiguity and context-dependent understanding
+Very high priority
+This is especially important for your TV assistant because the same words can represent different actions.
+
+Consider:
+- YouTube खोलो.
+- YouTube पर वीडियो खोलो.
+- YouTube में search करो.
+- YouTube बंद करो.
+The entity remains YouTube, but the intent changes.
+
+Another example:
+- आवाज़ कम करो.
+- म्यूट कर दो.
+- आवाज़ बंद करो.
+These might map to different operations depending on your product's command definitions.
+
+Now consider conversational context:
+
+User: YouTube खोलो.
+
+Assistant: कौन-सा वीडियो चलाऊँ?
+
+User: क्रिकेट वाला.
+
+The last utterance is not a complete standalone search command. The NLU needs conversational context to understand what the user means.
+
+Investigate:
+- Contextual entity resolution.
+- Elliptical utterances.
+- Pronoun resolution.
+- Follow-up commands.
+- Ambiguous verbs.
+- Multiple intents in one sentence.
+- Context-dependent meanings.
+For example, इसे बंद करो requires knowing what "इसे" refers to.
+2.9 Named entities and TV-specific terminology
+Very high priority
+This is one area where general Hindi benchmarks will not adequately evaluate your system.
+
+Your domain contains a large number of product names, application names and technical entities.
+
+Examples:
+- HDMI
+- USB
+- Bluetooth
+- Wi-Fi
+- YouTube
+- Netflix
+- Prime Video
+- Hotstar
+- Sony LIV
+- Google Assistant
+- Settings
+- Picture mode
+- Sound mode
+Consider:
+
+HDMI 2 पर switch कर दो
+
+Possible ASR representations:
+- HDMI 2 पर switch कर दो
+- एचडीएमआई टू पर स्विच कर दो
+- HDMI दो पर बदल दो
+- एचडीएमआई 2 पर बदल दो
+The NLU needs to extract:
+- Intent: CHANGE_INPUT
+- Entity: HDMI
+- Slot: PORT_NUMBER = 2
+You should also evaluate:
+- Brand and application aliases.
+- English and Hindi entity representations.
+- Entity spelling variations.
+- Number words versus numeric digits.
+- Multiword entities.
+- Unseen application names.
+- Entity disambiguation.
+An especially important test is whether the model confuses an application with an ordinary word.
+2.10 Numerical expressions and quantities
+TV operations frequently involve numbers.
+
+Examples:
+- वॉल्यूम 20 कर दो.
+- आवाज़ 50 तक बढ़ाओ.
+- चैनल 101 खोलो.
+- HDMI 2 पर जाओ.
+- 10 मिनट बाद टीवी बंद कर देना.
+The same number can be represented in multiple ways:
+- 20
+- बीस
+- twenty
+- ट्वेंटी
+You need to evaluate number extraction and normalisation.
+
+Also consider relative operations:
+- दो पॉइंट बढ़ाओ.
+- पाँच कम करो.
+- थोड़ा बढ़ाओ.
+- पूरी आवाज़ कर दो.
+The model should distinguish between a target value and a relative change.
+
+For example, वॉल्यूम 30 कर दो means set volume to 30, while वॉल्यूम 30 बढ़ाओ could mean increase it by 30, depending on your command specification.
+2.11 Negation, corrections and compound instructions
+Users often correct themselves:
+- YouTube खोलो, नहीं Netflix खोलो.
+- आवाज़ बढ़ाओ, थोड़ा नहीं, बहुत ज्यादा.
+- HDMI 1 नहीं, HDMI 2 पर जाओ.
+They also combine multiple tasks:
+- YouTube खोलकर क्रिकेट सर्च करो.
+- आवाज़ कम करो और subtitles चालू करो.
+- टीवी बंद करो और टाइमर लगा दो.
+You should test:
+- Negation scope.
+- Self-correction.
+- Replacement of entities.
+- Multiple intents.
+- Ordering of operations.
+- Conditional instructions.
+- Temporal instructions.
+These are often underrepresented in simple intent-classification datasets.
+2.12 Out-of-domain and unknown-intent detection
+Very high priority
+Your TV assistant should not force every Hindi sentence into one of its supported intents.
+
+For example:
+- आज मौसम कैसा है?
+- मुझे एक कहानी सुनाओ.
+- दिल्ली में मौसम बताओ.
+- मेरा इंटरनेट क्यों नहीं चल रहा?
+- तुम कौन हो?
+Some might be supported through internet search; others may be outside your assistant's capabilities.
+
+Your NLU needs to distinguish:
+1. Supported intent.
+2. Unsupported intent.
+3. Ambiguous intent.
+4. Insufficient information.
+5. Unrecognised or out-of-domain input.
+A model that always chooses the nearest known intent can cause dangerous or frustrating TV actions.
+
+Research question: How does the model behave when it receives Hindi inputs that are linguistically valid but semantically outside the supported TV command space?
+
+2.13 Idioms, colloquial expressions and non-literal language
+There is another category worth testing: expressions whose intended meaning cannot be reliably determined by translating each word independently.
+
+For example:
+- कान फाड़ रहा है — the sound is excessively loud.
+- आवाज़ दब गई है — the sound is too low or obscured.
+- स्क्रीन काली पड़ गई — screen has gone black.
+- टीवी अटक गया — TV is stuck/frozen.
+- नेट उड़ गया — internet connection is lost.
+- कुछ दिख नहीं रहा — nothing is visible.
+These expressions are common in everyday communication, but a model trained on formal Hindi may not interpret them correctly.
+
+You should distinguish between:
+- Idioms.
+- Colloquial expressions.
+- Figurative expressions.
+- Implicit complaints that imply an action.
+- Literal statements describing a problem.
+For example, टीवी अटक गया might mean the user wants troubleshooting rather than simply asking to pause playback.
+
+3. What has AI4Bharat / IIT Madras contributed?
+
+
+
+
+
+
+
+
+
+
+AI4Bharat
+
+IIT Madras · Indic language AI research
+
+Indic NLP datasets, multilingual language models, translation, speech and evaluation resources.
+
+
+AI4Bharat is particularly relevant because its work addresses the shortage of high-quality Indian-language resources and the limitations of models trained predominantly on English data.
+
+I would focus on five contributions.
+3.1 IndicCorp: Large-scale Indic language corpus
+Paper/project: AI4Bharat IndicNLP Corpus
+
+AI4Bharat created large monolingual corpora for Indian languages.
+
+An earlier version reported:
+- Approximately 2.7 billion words across 10 Indian languages.
+- Hindi: approximately 63.1 million sentences and 1.86 billion tokens in the published corpus statistics.
+- News and other text sources.
+Later IndicCorp v2 expanded the multilingual corpus substantially.
+
+Why it matters to your NLU:
+
+Pretraining data determines the linguistic knowledge a model acquires.
+
+A model exposed to more Hindi text may better understand:
+- Hindi vocabulary.
+- Sentence structures.
+- Common expressions.
+- Grammatical constructions.
+- Semantic relationships.
+However, there is an important limitation: a large general-purpose corpus does not necessarily contain the exact language used in voice commands.
+
+A news corpus may contain millions of sentences but very few examples of:
+- टीवी चालू करो.
+- HDMI बदल दो.
+- आवाज़ तेज़ कर दो.
+- Netflix लगा दो.
+So, general-language pretraining and domain-specific fine-tuning solve different problems.
+3.2 IndicBERT: Multilingual language understanding
+
+
+
+
+
+
+
+
+
+
+IndicBERT
+
+AI4Bharat · Multilingual encoder model
+
+
+References:
+- IndicBERT research and evaluation
+- IndicBERT model on Hugging Face
+IndicBERT is a multilingual ALBERT-based model designed for Indian-language NLU.
+
+The original version covered 12 languages, including Hindi.
+
+Its reported pretraining corpus contained 8.9 billion tokens across those languages, including 1.84 billion Hindi tokens.
+
+What makes this work relevant is that the researchers evaluated models on several downstream NLU tasks rather than just measuring language modelling performance.
+
+Here are some of the published IndicGLUE results:
+Task	mBERT	XLM-R	IndicBERT
+News headline prediction	89.58	95.52	95.87
+Wikipedia section prediction	73.66	66.33	73.31
+Cloze-style QA	39.16	27.98	41.87
+Genre classification	90.63	97.03	97.34
+NER F1	73.24	65.93	64.47
+Cross-lingual retrieval	21.46	13.74	27.12
+Average	64.62	61.09	66.66
+
+Published benchmark values. These are not Hindi TV-assistant accuracy figures; the benchmark covers multilingual tasks.
+
+There is an important observation here:
+
+IndicBERT does not outperform every competing model on every task. For example, it has lower NER F1 than mBERT and XLM-R in the reported results.
+
+This is useful for your project because it illustrates that language coverage and downstream task performance are different things.
+
+A model may have good general Hindi representations but still struggle with a particular NLU task. 
+AI4Bharat IndicNLP
+
+IndicBERT v2
+There is also a newer IndicBERT line.
+
+The newer model family uses IndicCorp v2 and supports 23 Indic languages plus English. The research includes multiple training approaches:
+- Masked Language Modelling.
+- Translation Language Modelling using parallel corpora.
+- Back-translation.
+- Script-sharing experiments.
+One particularly interesting approach is IndicBERT-SS, where Indic scripts are converted to Devanagari to encourage lexical sharing across languages.
+
+This is worth investigating for your use case, but script conversion should not be assumed to solve English/Hindi code-mixing or Romanised Hinglish automatically. 
+GitHub
+
+3.3 IndicGLUE: Benchmark for Indic NLU
+Important resource for your literature survey
+Reference: IndicGLUE — AI4Bharat
+
+IndicGLUE was developed to evaluate multilingual NLU models across Indian languages.
+
+It covers several tasks:
+Task	What it measures	Relevance to your assistant
+News classification	Text classification	General classification capability
+Cross-lingual sentence retrieval	Semantic similarity across languages	Understanding equivalent expressions
+NER	Entity identification	Application and technical entity extraction
+Sentiment analysis	Semantic interpretation	Indirectly relevant
+Natural language inference	Understanding relationships between sentences	Context and meaning
+Discourse analysis	Understanding discourse structure	Conversational understanding
+Paraphrase detection	Meaning equivalence	Very relevant
+
+The benchmark is not specifically designed for task-oriented voice assistants.
+
+However, it can help you understand the broader capabilities and weaknesses of Indic language models.
+
+For your particular problem, I would pay special attention to:
+1. Paraphrase detection.
+2. Named entity recognition.
+3. Natural language inference.
+4. Cross-lingual semantic retrieval.
+These provide useful starting points for evaluating the underlying capabilities of your models. 
+AI4Bharat IndicNLP+1
+
+3.4 Indic language resources and dialect datasets
+AI4Bharat maintains a useful catalogue of Indic NLP datasets.
+
+Reference: IndicNLP Catalog — GitHub
+
+Some particularly relevant resources:
+Resource	What it contains	Potential application
+Dakshina	Native-script and Latin-script text	Transliteration
+GLUECoS	Hindi-English code-mixing tasks	Code-mixed NLU
+IndicGLUE	Multilingual NLU	Model evaluation
+Bhojpuri corpus	Regional language text	Dialect robustness
+Awadhi corpus	Regional language text	Dialect robustness
+Magahi corpus	Regional language text	Dialect robustness
+Hindi WordNet	Lexical and semantic relationships	Synonym exploration
+IndicCorp	Large-scale Indic text	Language understanding
+
+One particularly interesting resource is the Indo-Aryan Language Identification dataset from VarDial 2018.
+
+It includes approximately 15,000 sentences each for:
+- Hindi.
+- Awadhi.
+- Bhojpuri.
+- Braj.
+- Magahi.
+The authors explicitly discuss the linguistic continuum between these languages and the problem of treating them as interchangeable varieties of Hindi.
+
+This is important: your model may interpret a regional command incorrectly even though the user considers it ordinary Hindi.
+
+However, this particular dataset is primarily literary text, not spontaneous TV commands. You will need domain adaptation. 
+GitHub+2
+
+3.5 What are the broader findings from AI4Bharat's work?
+I would extract five lessons:
+1. Training data matters: Large, well-curated Indic corpora are important for language representation.
+2. Language coverage is not enough: Performance differs between tasks, even within the same language.
+3. Script representation matters: Romanised and native-script forms deserve separate evaluation.
+4. Code-mixing requires specialised treatment: Multilingual models can improve significantly when fine-tuned on code-mixed data.
+5. General benchmarks have limitations: Standard NLU benchmarks do not represent all real-world conversational use cases.
+The fourth point is also supported by Microsoft's GLUECoS research, which I discuss below.
+
+4. What has Sarvam AI contributed?
+
+
+
+
+
+
+
+
+
+
+Sarvam AI
+
+Indian-language foundation models, speech and translation systems
+
+
+Sarvam is relevant to your project for a slightly different reason than AI4Bharat.
+
+AI4Bharat has a particularly strong research and open-resource contribution to Indic NLP. Sarvam focuses on building production-oriented Indian-language AI systems, including language models and speech systems.
+
+I found four areas worth examining.
+4.1 Sarvam-1: Indian-language foundation model
+Reference: Sarvam-1: The First Indian Language LLM
+
+Sarvam introduced Sarvam-1, a 2-billion-parameter model built specifically for Indian languages.
+
+It supports 10 major Indian languages alongside English, including Hindi.
+
+Two particularly relevant aspects:
+
+A. Tokenisation efficiency
+
+Sarvam identified inefficient tokenisation of Indic scripts as a problem with existing multilingual models.
+
+Their article reports:
+- Existing multilingual tokenisers can require 4–8 tokens per Indic word.
+- Sarvam-1's tokenizer achieves approximately 1.4–2.1 tokens per word across its supported languages.
+This matters because tokenisation affects:
+- Context length.
+- Inference cost.
+- Processing efficiency.
+- How efficiently a model represents Indian-language text.
+B. Training data quality
+
+Sarvam reports building a large training corpus using curated and synthetic data.
+
+The broader lesson is that collecting large quantities of Indic text is not enough. The quality and distribution of the data also matter.
+
+For your NLU, I would specifically investigate tokenizer fertility for:
+- Devanagari Hindi.
+- English words.
+- Mixed Hindi-English sentences.
+- English technical entities written in Devanagari.
+This is an evaluation dimension, not necessarily a direct cause of semantic failure. 
+Sarvam AI
+
+4.2 Sarvam-M: Improving multilingual and reasoning capabilities
+Reference: Sarvam-M research
+
+This work is particularly interesting because it discusses weaknesses observed when using a model on Indian-language tasks.
+
+One example in their research:
+
+The underlying Mistral Small model lacked basic understanding of whole numbers and arithmetic in Hindi.
+
+Sarvam addressed this by incorporating Indian-language training examples.
+
+Their reported training mixture included:
+- English data.
+- Native-script Indic data.
+- Romanised Indic data.
+For Hindi, they used a larger representation than the other individual languages.
+
+The research also describes task-wise curriculum choices and the importance of sequence length.
+
+What this tells us:
+
+Even a model that understands Hindi reasonably well may have gaps in specific capabilities.
+
+These gaps can be related to:
+- Language-specific training distribution.
+- Script.
+- Task representation.
+- Domain knowledge.
+- Training curriculum.
+For your project, this suggests you should not measure Hindi NLU capability with one overall accuracy score.
+
+You should evaluate different linguistic phenomena independently. 
+Sarvam AI
+
+4.3 Mayura: Code-mixed and colloquial Indic language understanding
+Reference: Sarvam Mayura
+
+This is one of the most relevant pieces of Sarvam's work for your localisation project.
+
+Sarvam explicitly discusses training on code-mixed and colloquial Indic data.
+
+Their approach includes:
+1. Diverse conversational, domain-specific and technical data.
+2. Real-world linguistic patterns.
+3. Code-mixing, particularly English technical nouns and verbs within Indic-language speech.
+4. Respectful and contextual forms of addressing people.
+This aligns closely with your TV use case.
+
+For example:
+- TV का brightness कम करो.
+- Bluetooth connect कर दो.
+- Netflix पर search करो.
+- HDMI switch कर दो.
+These are exactly the kinds of constructions that require more than standard Hindi language understanding.
+
+An important qualification: Mayura is a translation system. Its published approach offers useful localisation insights, but it is not evidence that it has solved TV-domain intent classification or slot extraction. 
+Sarvam AI
+
+4.4 Sarvam's current LLM and API ecosystem
+Sarvam's current model documentation lists Sarvam-105B and Sarvam-105B Conversations, alongside its speech and translation models.
+
+Reference: Sarvam API model catalogue
+
+For your NLU research, I would distinguish three things:
+Sarvam contribution	Relevance
+Sarvam foundation models	Hindi semantic understanding
+Mayura / translation research	Colloquial and code-mixed language patterns
+Sarvam speech APIs	ASR output conventions and script handling
+
+I would benchmark Sarvam's chat model against your existing NLU models on the same labelled TV-command dataset.
+
+Do not rely only on Sarvam's general multilingual benchmark claims. You need to test whether it can consistently distinguish INCREASE_VOLUME, SET_VOLUME, UNMUTE and other closely related intents.
+
+Also, Sarvam's own model documentation distinguishes language support by product. Support for Hindi in one API does not automatically establish identical support in another. 
+Sarvam API Docs+1
+
+
+5. Other important research papers beyond AI4Bharat and Sarvam
+There are several papers I would include in your literature survey because they investigate problems that are directly relevant to your NLU system.
+5.1 GLUECoS — Hindi-English code-mixed NLU
+Must read
+GLUECoS: An Evaluation Benchmark for Code-Switched NLP — ACL 2020Authors: Simran Khanuja, Sandipan Dandapat, Anirudh Srinivasan, Sunayana Sitaram and Monojit Choudhury.
+
+This research is particularly useful because it evaluates models on code-switched English-Hindi data.
+
+It includes six tasks:
+- Language identification.
+- POS tagging.
+- Named entity recognition.
+- Sentiment analysis.
+- Question answering.
+- Natural language inference.
+Key finding
+The researchers found that multilingual models generally performed better than cross-lingual word embedding approaches.
+
+More importantly, fine-tuning multilingual models on code-switched data improved performance across most tasks.
+
+This is an important finding for your project.
+
+It suggests that even if you select a multilingual model with good Hindi understanding, you can potentially improve its performance by fine-tuning it on examples containing your actual Hindi-English command patterns.
+
+For example, you should train on sentences such as:
+- TV का brightness कम करो.
+- HDMI input change करो.
+- YouTube पर cricket search करो.
+- Volume थोड़ा increase कर दो.
+Rather than relying exclusively on standard Hindi sentences. 
+Microsoft+1
+
+5.2 L3Cube-HingCorpus and HingBERT
+L3Cube-HingCorpus and HingBERT: A Code Mixed Hindi-English Dataset and BERT Language ModelsAuthors: Ravindra Nayak and Raviraj Joshi, 2022.
+
+This work introduces a large Roman-script Hindi-English code-mixed corpus.
+
+Reported dataset statistics:
+- 52.93 million sentences.
+- 1.04 billion tokens.
+The researchers developed models such as:
+- HingBERT.
+- HingMBERT.
+- HingRoBERTa.
+- HingGPT.
+They evaluated their models on downstream code-mixed NLP tasks, including:
+- Sentiment analysis.
+- POS tagging.
+- NER.
+- Language identification.
+Why you should read it:
+
+It demonstrates the importance of training on real code-mixed language instead of assuming that a standard Hindi model will automatically generalise to Hinglish.
+
+One limitation: the original HingCorpus is predominantly Roman-script data. Your system may receive Devanagari and mixed-script text, so you need additional evaluation. 
+arxiv.org
+
+5.3 COMI-LINGUA — More recent code-mixing research
+We discussed this earlier, but it deserves to be included in your core reading list.
+COMI-LINGUA — Findings of EMNLP 2025Its contribution is particularly important because it covers both Roman and Devanagari representations, with expert annotations across several NLP tasks.
+
+I would prioritise this over relying exclusively on older Roman-script Hinglish datasets.
+5.4 VarDial 2018 — Closely related Indo-Aryan varieties
+Indo-Aryan Language Identification DatasetThis work investigates the relationship between Hindi, Awadhi, Braj, Bhojpuri and Magahi.
+
+The key relevance is that closely related languages and regional varieties may be mistaken for one another.
+
+For your assistant, this creates an interesting research question:
+
+Can a Hindi-capable model understand commands from speakers who use substantial Awadhi, Bhojpuri or Braj vocabulary without explicitly being trained for those languages?
+
+The original dataset is literary, so it should be used as a linguistic resource rather than a direct evaluation set for voice assistants. 
+aclanthology.org+1
+
+5.5 COMI-LINGUA versus GLUECoS versus HingBERT
+Dimension	GLUECoS	HingBERT / HingCorpus	COMI-LINGUA
+Year	2020	2022	2025
+Main focus	Code-switched NLU evaluation	Code-mixed language models	Expert-annotated code-mixing
+Hindi-English	Yes	Yes	Yes
+Devanagari	Dataset-dependent	Primarily Roman	Yes
+Romanised Hindi	Yes	Yes	Yes
+NER	Yes	Yes	Yes
+Language identification	Yes	Yes	Yes
+POS tagging	Yes	Yes	Yes
+Sentiment	Yes	Yes	Not a core task
+NLI / QA	Yes	Not its primary focus	Not a core task
+Best application to your work	Benchmark methodology	Model and training research	Linguistic data and script variation
+
+These three complement one another. None is a ready-made benchmark for Hindi TV assistant intent classification.
+
+6. What does this research tell us about your NLU?
+I would summarise the research into the following findings.
+Research observation	Implication for your TV assistant
+Hindi and English are frequently mixed	Test mixed-language commands
+The same language can be represented in multiple scripts	Test Devanagari, Roman and mixed-script inputs
+Models vary significantly across downstream tasks	Measure intent and entity performance separately
+Code-mixed fine-tuning improves performance	Build a domain-specific Hinglish training set
+Regional varieties have linguistic differences	Evaluate dialect robustness
+General language corpora are not domain-specific	Collect TV-command data
+Transliteration is not always consistent	Build entity alias and normalisation tests
+Context influences meaning	Test multi-turn commands and follow-ups
+
+There is one particularly important gap in the literature:
+
+There is considerably more research on Hindi language understanding, code-mixing, transliteration and general NLU than on Hindi task-oriented NLU for consumer electronics and voice assistants.
+
+This is where your own evaluation dataset can add significant value.
+
+7. How I would build your Hindi NLU evaluation dataset
+This is the most important practical part of the research.
+
+I would not start by fine-tuning a model immediately.
+
+First, establish a benchmark that exposes the weaknesses of your existing models.
+7.1 Build a linguistic variation matrix
+Take a single intent and express it across multiple linguistic dimensions.
+
+Example: INCREASE_VOLUME
+Base intent
+INCREASE_VOLUME
+Expected semantic operation: Increase TV volume
+
+Standard Hindi
+- आवाज़ बढ़ाओ
+- वॉल्यूम बढ़ा दो
+- ध्वनि तेज़ करो
+Colloquial Hindi
+- आवाज़ जरा तेज़ कर दो
+- थोड़ा साउंड बढ़ाओ
+- आवाज़ ऊपर कर दो
+Hinglish
+- Volume badhao
+- Sound increase karo
+- Volume थोड़ा बढ़ा दो
+Devanagari English loanwords
+- वॉल्यूम बढ़ाओ
+- साउंड तेज़ करो
+- वॉल्यूम थोड़ा अप करो
+Polite expressions
+- आवाज़ बढ़ा दीजिए
+- क्या वॉल्यूम थोड़ा बढ़ा सकते हो?
+- आवाज़ जरा तेज़ कर देंगे?
+Regional / dialect-influenced
+- आवाज़ बढ़ा द
+- आवाज़ तेज कर दे
+- आवाज़ जरा बढ़ा दीजिए
+Illustrative test examples. Regional examples should be validated by native speakers from the target regions.
+
+Do this for every supported intent.
+7.2 Recommended dataset dimensions
+I would create the following dimensions as independent labels.
+Dimension	Variations to include
+Language	Hindi, English, Hinglish
+Script	Devanagari, Roman, mixed
+Dialect	Standard Hindi, Awadhi-influenced, Bhojpuri-influenced, Haryanvi-influenced, etc.
+Vocabulary	Native Hindi, English loanwords, technical terms
+Sentence structure	Direct, indirect, question, statement
+Formality	Formal, informal, polite
+Length	Short, medium, long
+Complexity	Single intent, multiple intents
+Context	Standalone, follow-up, correction
+Ambiguity	Clear, ambiguous, underspecified
+Numbers	Digits, Hindi words, English words
+Noise in text	Misspellings, spacing variations, ASR-like substitutions
+
+You should also record speaker metadata where consent and collection procedures allow it. For example, region, self-reported language background and age band.
+
+Do not infer someone's dialect from their geographic location alone.
+7.3 Keep the ASR uncertainty as a separate experimental dimension
+This is especially important given your uncertainty about the actual transcription format.
+
+Suppose the user speaks:
+
+Volume badhao.
+
+You might receive:
+One spoken utterance, multiple possible ASR outputs
+Variant A
+Volume badhao
+
+Variant B
+वॉल्यूम बढ़ाओ
+
+Variant C
+आवाज़ बढ़ाओ
+
+Variant D
+वॉल्यूम badhao
+
+
+Expected NLU result for all four
+Intent
+
+INCREASE_VOLUME
+
+
+There is an important distinction here:
+- Variant A and B are different scripts/representations.
+- Variant C is a semantic substitution by the ASR, not merely transliteration.
+- Variant D is mixed-script output.
+You should not assume that every ASR will produce the same representation.
+
+I recommend maintaining two independent evaluation datasets:
+
+Dataset A — Text NLU robustness
+
+Take manually verified utterances and create controlled linguistic variations. This helps isolate NLU weaknesses.
+
+Dataset B — End-to-end ASR-to-NLU robustness
+
+Use actual speech recordings and the output of your production ASR. This measures the combined effect of transcription and NLU.
+
+For Dataset B, retain the ASR output exactly as received. Do not manually correct it before passing it to NLU.
+
+This distinction will help you avoid incorrectly attributing ASR failures to the NLU model.
+7.4 How many examples should you collect?
+For an initial pilot, I would suggest:
+Dataset	Suggested size
+Supported intent coverage	30–50 intents/examples per intent family
+Linguistic variation testing	50–100 examples per major variation category
+Code-mixed and script testing	500–1,000 examples
+Regional variation	500–1,000 examples
+Contextual and ambiguous inputs	500 examples
+Out-of-domain inputs	500 examples
+
+These are proposed starting targets, not statistically established minimums.
+
+For a proper benchmark, I would eventually target several thousand independently validated utterances, with sufficient examples for every supported intent and important linguistic subgroup.
+
+8. How to evaluate your existing NLU models
+You mentioned that you already have models capable of Hindi understanding. Your goal is to discover the variations they fail on.
+
+I would build an evaluation framework around that goal.
+8.1 Metrics to track
+Metric	What it tells you
+Intent accuracy	Whether the correct intent is identified
+Macro F1	Whether performance is balanced across intents
+Entity precision	How many extracted entities are correct
+Entity recall	How many required entities are successfully extracted
+Slot exact match	Whether all required slots are correct
+Semantic accuracy	Whether the predicted operation has the correct meaning
+OOD detection accuracy	Whether unsupported inputs are rejected correctly
+Confidence calibration	Whether confidence scores reflect actual correctness
+
+For example:
+
+Suppose you test 100 utterances for INCREASE_VOLUME.
+- Standard Hindi: 98 correct.
+- Hinglish: 90 correct.
+- Devanagari English loanwords: 85 correct.
+- Bhojpuri-influenced Hindi: 65 correct.
+- Romanised Hindi: 70 correct.
+Illustrative NLU performance by linguistic variation
+Hypothetical numbers to demonstrate how to analyse subgroup performance; not actual model results.
+
+
+0%25%50%75%100%Standard HindiHinglishDevanagari loanwordsBhojpuri influenceRomanised Hindi
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+The important thing is not just the overall accuracy.
+
+You want to identify the specific linguistic variation causing the performance drop.
+8.2 Measure robustness using paired examples
+This is an experiment I strongly recommend.
+
+Take one meaning and create multiple representations.
+
+For example:
+Input	Expected intent	Model prediction
+आवाज़ बढ़ाओ	INCREASE_VOLUME	?
+वॉल्यूम बढ़ाओ	INCREASE_VOLUME	?
+Volume badhao	INCREASE_VOLUME	?
+Sound increase karo	INCREASE_VOLUME	?
+आवाज़ तेज़ कर दो	INCREASE_VOLUME	?
+
+Then calculate:
+
+Semantic consistency: Percentage of meaning-equivalent inputs that produce the same correct intent.
+
+This is useful because two models might both achieve 90% overall accuracy, but one could be much more robust across different Hindi representations.
+
+Also, keep paraphrases of the same underlying utterance in the same train/test partition. Otherwise, your results can be artificially inflated through data leakage.
+8.3 Confusion matrix
+Pay special attention to closely related intents.
+
+For example:
+Actual intent	Predicted intent	Potential problem
+INCREASE_VOLUME	SET_VOLUME	Relative versus absolute operation
+DECREASE_VOLUME	MUTE	Incorrect interpretation of degree
+OPEN_APP	SEARCH_CONTENT	Application versus content search
+CHANGE_INPUT	OPEN_APP	HDMI versus application confusion
+PLAY_CONTENT	SEARCH_CONTENT	Search versus playback
+
+This will tell you which semantic distinctions need more training data.
+
+9. What solutions should you investigate?
+I would investigate these approaches in the following order.
+Approach	What it solves	Priority
+Domain-specific fine-tuning	TV command understanding	Very high
+Code-mixed training data	Hindi-English commands	Very high
+Script and transliteration robustness	Devanagari/Roman variation	Very high
+Entity alias normalisation	HDMI, YouTube, Netflix variations	Very high
+Paraphrase augmentation	Vocabulary and sentence variations	High
+Dialect-aware evaluation and augmentation	Regional variation	High
+Context-aware NLU	Follow-up commands	High
+OOD detection	Unsupported requests	High
+Confidence calibration	Uncertain predictions	High
+Linguistic normalisation	Spelling and morphological variations	Medium–high
+
+A. Domain-specific fine-tuning
+Start with your existing Hindi-capable model.
+
+Fine-tune it using examples that represent actual TV commands.
+
+Do not just generate standard Hindi translations of English commands.
+
+Include natural Hindi, Hinglish, colloquial expressions, regional variations and technical terminology.
+B. Controlled paraphrase augmentation
+Generate multiple expressions for each intent.
+
+However, ensure that native speakers validate regional and colloquial examples.
+
+LLM-generated paraphrases can sometimes be grammatically correct but unnatural.
+C. Entity normalisation
+Create an entity alias dictionary.
+
+For example:
+Input representation	Canonical entity
+यूट्यूब	YOUTUBE
+YouTube	YOUTUBE
+युट्यूब	YOUTUBE
+एचडीएमआई	HDMI
+HDMI	HDMI
+नेटफ्लिक्स	NETFLIX
+Netflix	NETFLIX
+
+This can reduce unnecessary NLU failures caused by entity spelling variations.
+D. Script-aware testing
+Do not automatically translate all Hindi-origin words into another language or force everything into Devanagari.
+
+Test whether your model understands the original representation.
+
+A normalisation layer should be introduced only after measuring whether it improves performance without destroying useful information.
+E. Dialect-aware training
+You do not necessarily need a separate model for every regional variety.
+
+Start by identifying the expressions that cause failures.
+
+Then add validated examples to your training data and measure whether the model generalises to unseen speakers and utterances.
+
+10. My recommended research and implementation priorities
+If I were structuring this as an engineering research project, I would divide it into three phases.
+Phase 1
+Identify model weaknesses
+
+Build a linguistic robustness benchmark before changing the models.
+- Standard Hindi versus colloquial Hindi.
+- Hindi-English code-mixing.
+- Devanagari versus Roman script.
+- Technical entity variations.
+- Regional vocabulary.
+- Grammatical and sentence-structure variation.
+- Negation and contextual ambiguity.
+- OOD detection.
+
+
+Phase 2
+Improve model performance
+
+Use the failure analysis to decide what training or preprocessing is needed.
+- Domain-specific fine-tuning.
+- Hinglish augmentation.
+- Script normalisation experiments.
+- Entity alias resolution.
+- Regional expression augmentation.
+- Context-aware understanding.
+
+
+Phase 3
+Production validation
+
+Validate the actual ASR-to-NLU pipeline.
+- Real ASR transcription testing.
+- Regional speaker testing.
+- Intent and slot accuracy.
+- OOD and confidence evaluation.
+- Regression testing.
+- Latency and inference cost.
+
+
+My priority ranking for your TV assistant
+If you have limited time, I would start with these six:
+1. Hindi-English code-mixing: Most relevant to TV terminology and natural Indian speech.
+2. Devanagari/Roman/transliteration variations: Directly related to your ASR output uncertainty.
+3. Colloquial vocabulary and synonyms: Different ways of expressing the same TV operation.
+4. Regional and dialect variation: Identify where standard Hindi-trained models fail.
+5. Technical entity recognition: HDMI, YouTube, Netflix, numbers and other TV-specific entities.
+6. Contextual and ambiguous commands: Follow-ups, corrections, negation and indirect instructions.
+I would investigate morphology, demographic differences, idioms and compound commands alongside these six.
+
+11. Consolidated literature survey: papers and datasets to read
+Here is the reading list I would use as the foundation of your research.
+Research / resource	Organisation	Main focus	Priority
+IndicCorp	AI4Bharat, IIT Madras	Indic language corpus	High
+IndicBERT	AI4Bharat, IIT Madras	Multilingual NLU	High
+IndicGLUE	AI4Bharat, IIT Madras	Indic NLU evaluation	Very high
+GLUECoS (2020)	Microsoft Research	Hindi-English code-mixed NLU	Very high
+L3Cube-HingCorpus (2022)	L3Cube	Hinglish corpus and models	High
+Dakshina	Google Research	Transliteration	Very high
+VarDial 2018	Indo-Aryan research community	Hindi-related dialect identification	High
+COMI-LINGUA (2025)	IIT Gandhinagar	Hindi-English code-mixing	Very high
+Sarvam-1 (2024)	Sarvam AI	Indic foundation model	High
+Sarvam-M	Sarvam AI	Indic model training and evaluation	High
+Mayura	Sarvam AI	Colloquial and code-mixed Indic data	Very high
+
+Direct research links
+AI4Bharat / IIT Madras
+- IndicNLP Corpus
+- IndicBERT
+- IndicGLUE
+- IndicNLP Catalog
+
+Code-mixing and transliteration
+- GLUECoS paper
+- L3Cube-HingCorpus and HingBERT
+- COMI-LINGUA paper
+- Dakshina and Indic resources
+- VarDial 2018 dataset
+
+Sarvam AI
+- Sarvam-1
+- Sarvam-M
+- Mayura
+- Sarvam API model catalogue
+- Building for Indian Languages
+
+
+12. My final recommendation: Build a Hindi TV NLU robustness benchmark
+I think this should be the central deliverable of your localisation research.
+
+Rather than simply saying that your selected model supports Hindi, you should be able to demonstrate:
+- Which Hindi linguistic variations it understands.
+- Which regional variations it struggles with.
+- Whether code-mixed commands are understood.
+- Whether Devanagari English-origin words cause failures.
+- Whether Romanised Hindi is supported.
+- Whether it distinguishes semantically similar TV commands.
+- Whether it can handle contextual instructions.
+- Whether it rejects unsupported requests.
+One thing I would be careful about: do not try to solve all these problems by translating every input into standard Hindi. That could erase distinctions, lose technical entity information and introduce translation errors.
+
+Your NLU should ideally understand the user's original expression and map it to a consistent semantic representation.
+
+The most important research gap to investigate is the intersection of Hindi linguistic diversity, code-mixing, ASR transcription variation and task-oriented NLU for consumer electronics. Existing resources address individual pieces of this problem, but they do not collectively provide a ready-made solution for your TV assistant.
+
+One important next step
+I suggest we go deeper into the actual benchmark design before discussing model fine-tuning.
+
+There is one architectural question that will significantly affect the experiments:
+
+What does your NLU currently output?
+
+For example, is it:
+- Intent + entities/slots in structured JSON?
+- A list of candidate actions for a decision model to select from?
+- A natural-language interpretation that another component converts into an action?
+This matters because intent classification, slot filling and action selection require different evaluation datasets and metrics.
